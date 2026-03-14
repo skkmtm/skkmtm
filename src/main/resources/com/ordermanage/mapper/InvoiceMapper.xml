@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ordermanage.mapper.InvoiceMapper">
+    <resultMap id="InvoiceResultMap" type="Invoice">
+        <id column="id" property="id"/>
+        <result column="contract_no" property="contractNo"/>
+        <result column="invoice_amount" property="invoiceAmount"/>
+        <result column="invoice_type" property="invoiceType"/>
+        <result column="invoice_content" property="invoiceContent"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <!-- 关联字段 -->
+        <result column="contract_name" property="contractName"/>
+        <result column="customer_name" property="customerName"/>
+    </resultMap>
+
+    <!-- 新增 -->
+    <insert id="insert" parameterType="Invoice" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_invoice (
+        contract_no, invoice_amount, invoice_type, invoice_content, status
+        ) VALUES (
+        #{contractNo}, #{invoiceAmount}, #{invoiceType}, #{invoiceContent}, #{status}
+        )
+    </insert>
+
+    <!-- 修改 -->
+    <update id="update" parameterType="Invoice">
+        UPDATE t_invoice
+        <set>
+            invoice_amount = #{invoiceAmount},
+            invoice_type = #{invoiceType},
+            invoice_content = #{invoiceContent},
+            status = #{status}
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 删除 -->
+    <delete id="deleteById" parameterType="Long">
+        DELETE FROM t_invoice WHERE id = #{id}
+    </delete>
+
+    <!-- 根据ID查询 -->
+    <select id="selectById" parameterType="Long" resultMap="InvoiceResultMap">
+        SELECT i.*, c.contract_name, cu.customer_name
+        FROM t_invoice i
+        LEFT JOIN t_contract c ON i.contract_no = c.contract_no
+        LEFT JOIN t_customer cu ON c.customer_id = cu.id
+        WHERE i.id = #{id}
+    </select>
+
+    <!-- 根据合同编号查询 -->
+    <select id="selectByContractNo" parameterType="String" resultMap="InvoiceResultMap">
+        SELECT i.*, c.contract_name, cu.customer_name
+        FROM t_invoice i
+        LEFT JOIN t_contract c ON i.contract_no = c.contract_no
+        LEFT JOIN t_customer cu ON c.customer_id = cu.id
+        WHERE i.contract_no = #{contractNo}
+        ORDER BY i.create_time DESC
+    </select>
+
+    <!-- 多条件查询 -->
+    <select id="selectByCondition" resultMap="InvoiceResultMap">
+        SELECT i.*, c.contract_name, cu.customer_name
+        FROM t_invoice i
+        LEFT JOIN t_contract c ON i.contract_no = c.contract_no
+        LEFT JOIN t_customer cu ON c.customer_id = cu.id
+        <where>
+            <!-- 其他条件... -->
+            <if test="startDate != null and startDate != ''">
+                AND DATE(i.create_time) >= #{startDate}
+            </if>
+            <if test="endDate != null and endDate != ''">
+                AND DATE(i.create_time) &lt;= #{endDate}
+            </if>
+        </where>
+    </select>
+
+    <!-- 更新开票状态 -->
+    <update id="updateStatus">
+        UPDATE t_invoice SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <!-- 统计合同累计开票金额 -->
+    <select id="sumAmountByContractNo" parameterType="String" resultType="BigDecimal">
+        SELECT IFNULL(SUM(invoice_amount), 0) FROM t_invoice
+        WHERE contract_no = #{contractNo}
+        AND status != '已撤销'
+    </select>
+
+    <!-- 统计开票金额 -->
+    <select id="sumAmountByCustomer" parameterType="Map" resultType="BigDecimal">
+        SELECT IFNULL(SUM(i.invoice_amount), 0)
+        FROM t_invoice i
+        LEFT JOIN t_contract c ON i.contract_no = c.contract_no
+        WHERE c.customer_id = #{customerId}
+        AND i.status != '已撤销'
+        <if test="startDate != null and startDate != ''">
+            AND DATE(i.create_time) >= #{startDate}
+        </if>
+        <if test="endDate != null and endDate != ''">
+            AND DATE(i.create_time) &lt;= #{endDate}
+        </if>
+    </select>
+</mapper>

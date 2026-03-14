@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 命名空间：对应Mapper接口全类名 -->
+<mapper namespace="com.ordermanage.mapper.CustomerMapper">
+    <!-- 结果映射：关联行业、客户类型名称 -->
+    <resultMap id="CustomerResultMap" type="Customer">
+        <id column="id" property="id"/>
+        <result column="customer_name" property="customerName"/>
+        <result column="customer_short" property="customerShort"/>
+        <result column="industry_id" property="industryId"/>
+        <result column="type_id" property="typeId"/>
+        <result column="linkman" property="linkman"/>
+        <result column="phone" property="phone"/>
+        <result column="address" property="address"/>
+        <result column="status" property="status"/>
+        <result column="approve_remark" property="approveRemark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <!-- 关联非数据库字段 -->
+        <result column="industry_name" property="industryName"/>
+        <result column="type_name" property="typeName"/>
+    </resultMap>
+
+    <!-- 新增客户 -->
+    <insert id="insert" parameterType="Customer" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_customer (customer_name, customer_short, industry_id, type_id, linkman, phone, address, status)
+        VALUES (#{customerName}, #{customerShort}, #{industryId}, #{typeId}, #{linkman}, #{phone}, #{address}, #{status})
+    </insert>
+
+    <!-- 修改客户 -->
+    <update id="update" parameterType="Customer">
+        UPDATE t_customer
+        <set>
+            customer_name = #{customerName},
+            customer_short = #{customerShort},
+            industry_id = #{industryId},
+            type_id = #{typeId},
+            linkman = #{linkman},
+            phone = #{phone},
+            address = #{address},
+            status = #{status},
+            approve_remark = #{approveRemark}
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 删除客户 -->
+    <delete id="deleteById" parameterType="Long">
+        DELETE FROM t_customer WHERE id = #{id}
+    </delete>
+
+    <!-- 根据ID查询 -->
+    <select id="selectById" parameterType="Long" resultMap="CustomerResultMap">
+        SELECT c.*, i.industry_name, ct.type_name
+        FROM t_customer c
+        LEFT JOIN t_industry i ON c.industry_id = i.id
+        LEFT JOIN t_customer_type ct ON c.type_id = ct.id
+        WHERE c.id = #{id}
+    </select>
+    <select id="selectByNameLike" parameterType="String" resultMap="CustomerResultMap">
+        SELECT c.*, i.industry_name, ct.type_name
+        FROM t_customer c
+        LEFT JOIN t_industry i ON c.industry_id = i.id
+        LEFT JOIN t_customer_type ct ON c.type_id = ct.id
+        WHERE c.customer_name LIKE CONCAT('%', #{name}, '%')
+        AND c.status = '通过'  <!-- 仅显示已审批通过的客户 -->
+        ORDER BY c.create_time DESC
+    </select>
+
+    <!-- 统计客户数量（按状态） -->
+    <select id="countByStatus" parameterType="String" resultType="Integer">
+        SELECT COUNT(*) FROM t_customer WHERE status = #{status}
+    </select>
+
+    <!-- 多条件查询 -->
+    <select id="selectByCondition" parameterType="Map" resultMap="CustomerResultMap">
+        SELECT c.*, i.industry_name, ct.type_name
+        FROM t_customer c
+        LEFT JOIN t_industry i ON c.industry_id = i.id
+        LEFT JOIN t_customer_type ct ON c.type_id = ct.id
+        <where>
+            <if test="customerName != null and customerName != ''">
+                AND c.customer_name LIKE CONCAT('%',#{customerName},'%')
+            </if>
+            <if test="customerShort != null and customerShort != ''">
+                AND c.customer_short LIKE CONCAT('%',#{customerShort},'%')
+            </if>
+            <if test="industryId != null and industryId != 0">
+                AND c.industry_id = #{industryId}
+            </if>
+            <if test="typeId != null and typeId != 0">
+                AND c.type_id = #{typeId}
+            </if>
+            <if test="linkman != null and linkman != ''">
+                AND c.linkman LIKE CONCAT('%',#{linkman},'%')
+            </if>
+            <if test="phone != null and phone != ''">
+                AND c.phone LIKE CONCAT('%',#{phone},'%')
+            </if>
+            <if test="address != null and address != ''">
+                AND c.address LIKE CONCAT('%',#{address},'%')
+            </if>
+        </where>
+        ORDER BY c.create_time DESC
+    </select>
+
+    <!-- 更新审批状态 -->
+    <update id="updateApproveStatus">
+        UPDATE t_customer
+        SET status = #{status}, approve_remark = #{remark}
+        WHERE id = #{id}
+    </update>
+</mapper>

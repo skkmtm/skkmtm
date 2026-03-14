@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ordermanage.mapper.IndustryMapper">
+    <resultMap id="IndustryResultMap" type="Industry">
+        <id column="id" property="id"/>
+        <result column="industry_name" property="industryName"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <!-- 新增 -->
+    <insert id="insert" parameterType="Industry" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_industry (industry_name) VALUES (#{industryName})
+    </insert>
+
+    <!-- 修改 -->
+    <update id="update" parameterType="Industry">
+        UPDATE t_industry SET industry_name = #{industryName} WHERE id = #{id}
+    </update>
+
+    <!-- 删除 -->
+    <delete id="deleteById" parameterType="Integer">
+        DELETE FROM t_industry WHERE id = #{id}
+    </delete>
+
+    <!-- 根据ID查询 -->
+    <select id="selectById" parameterType="Integer" resultMap="IndustryResultMap">
+        SELECT * FROM t_industry WHERE id = #{id}
+    </select>
+
+    <!-- 查询所有 -->
+    <select id="selectAll" resultMap="IndustryResultMap">
+        SELECT * FROM t_industry ORDER BY id ASC
+    </select>
+</mapper>

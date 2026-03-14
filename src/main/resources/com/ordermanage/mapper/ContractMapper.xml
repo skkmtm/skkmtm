@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ordermanage.mapper.ContractMapper">
+    <resultMap id="ContractResultMap" type="Contract">
+        <id column="id" property="id"/>
+        <result column="contract_no" property="contractNo"/>
+        <result column="contract_name" property="contractName"/>
+        <result column="sign_date" property="signDate"/>
+        <result column="delivery_date" property="deliveryDate"/>
+        <result column="type_id" property="typeId"/>
+        <result column="amount" property="amount"/>
+        <result column="customer_id" property="customerId"/>
+        <result column="status" property="status"/>
+        <result column="approve_remark" property="approveRemark"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <!-- 关联字段 -->
+        <result column="type_name" property="typeName"/>
+        <result column="customer_name" property="customerName"/>
+        <result column="customer_short" property="customerShort"/>
+        <!-- 欠票查询字段 -->
+        <result column="invoiced_amount" property="invoicedAmount"/>
+        <result column="un_invoiced_amount" property="unInvoicedAmount"/>
+    </resultMap>
+
+    <!-- 新增 -->
+    <insert id="insert" parameterType="Contract" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO t_contract (
+        contract_no, contract_name, sign_date, delivery_date,
+        type_id, amount, customer_id, status, approve_remark
+        ) VALUES (
+        #{contractNo}, #{contractName}, #{signDate}, #{deliveryDate},
+        #{typeId}, #{amount}, #{customerId}, #{status}, #{approveRemark}
+        )
+    </insert>
+
+    <!-- 修改 -->
+    <update id="update" parameterType="Contract">
+        UPDATE t_contract
+        <set>
+            contract_name = #{contractName},
+            sign_date = #{signDate},
+            delivery_date = #{deliveryDate},
+            type_id = #{typeId},
+            amount = #{amount},
+            customer_id = #{customerId},
+            status = #{status},
+            approve_remark = #{approveRemark}
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 删除 -->
+    <delete id="deleteById" parameterType="Long">
+        DELETE FROM t_contract WHERE id = #{id}
+    </delete>
+
+    <!-- 根据ID查询 -->
+    <select id="selectById" parameterType="Long" resultMap="ContractResultMap">
+        SELECT c.*, ct.type_name, cu.customer_name, cu.customer_short
+        FROM t_contract c
+        LEFT JOIN t_contract_type ct ON c.type_id = ct.id
+        LEFT JOIN t_customer cu ON c.customer_id = cu.id
+        WHERE c.id = #{id}
+    </select>
+
+    <!-- 根据合同编号查询 -->
+    <select id="selectByContractNo" parameterType="String" resultMap="ContractResultMap">
+        SELECT c.*, ct.type_name, cu.customer_name, cu.customer_short
+        FROM t_contract c
+        LEFT JOIN t_contract_type ct ON c.type_id = ct.id
+        LEFT JOIN t_customer cu ON c.customer_id = cu.id
+        WHERE c.contract_no = #{contractNo}
+    </select>
+
+    <!-- 多条件查询 -->
+    <select id="selectByCondition" parameterType="Map" resultMap="ContractResultMap">
+        SELECT c.*, ct.type_name, cu.customer_name, cu.customer_short
+        FROM t_contract c
+        LEFT JOIN t_contract_type ct ON c.type_id = ct.id
+        LEFT JOIN t_customer cu ON c.customer_id = cu.id
+        <where>
+            <if test="contractNo != null and contractNo != ''">
+                AND c.contract_no LIKE CONCAT('%', #{contractNo}, '%')
+            </if>
+            <if test="contractName != null and contractName != ''">
+                AND c.contract_name LIKE CONCAT('%', #{contractName}, '%')
+            </if>
+            <if test="customerId != null and customerId != 0">
+                AND c.customer_id = #{customerId}
+            </if>
+            <if test="customerName != null and customerName != ''">
+                AND cu.customer_name LIKE CONCAT('%', #{customerName}, '%')
+            </if>
+            <if test="typeId != null and typeId != 0">
+                AND c.type_id = #{typeId}
+            </if>
+            <if test="status != null and status != ''">
+                AND c.status = #{status}
+            </if>
+            <if test="startDate != null">
+                AND c.sign_date >= #{startDate}
+            </if>
+            <if test="endDate != null">
+                AND c.sign_date &lt;= #{endDate}
+            </if>
+        </where>
+        ORDER BY c.create_time DESC
+    </select>
+
+    <!-- 更新审批状态 -->
+    <update id="updateApproveStatus">
+        UPDATE t_contract
+        SET status = #{status}, approve_remark = #{remark}
+        WHERE id = #{id}
+    </update>
+
+    <!-- 查询当月该类型合同的最大流水号 -->
+    <select id="selectMaxSerialNo" parameterType="Map" resultType="Integer">
+        SELECT IFNULL(MAX(SUBSTR(contract_no, LENGTH(#{prefix}) + 7, 3)), 0)
+        FROM t_contract
+        WHERE contract_no LIKE CONCAT(#{prefix}, #{yearMonth}, '%')
+    </select>
+
+    <!-- 统计合同金额 -->
+    <select id="sumAmountByCustomer" parameterType="Map" resultType="BigDecimal">
+        SELECT IFNULL(SUM(amount), 0) FROM t_contract
+        WHERE customer_id = #{customerId}
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <!-- 欠票查询：关联开票表 -->
+    <select id="selectUnInvoiced" resultMap="ContractResultMap">
+        SELECT
+        c.*, ct.type_name, cu.customer_name, cu.customer_short,
+        IFNULL(SUM(i.invoice_amount), 0) AS invoiced_amount,
+        (c.amount - IFNULL(SUM(i.invoice_amount), 0)) AS un_invoiced_amount
+        FROM t_contract c
+        LEFT JOIN t_contract_type ct ON c.type_id = ct.id
+        LEFT JOIN t_customer cu ON c.customer_id = cu.id
+        LEFT JOIN t_invoice i ON c.contract_no = i.contract_no
+        <!-- 按合同ID分组，确保每个合同只聚合一次开票金额 -->
+        GROUP BY c.id
+        ORDER BY c.create_time DESC
+    </select>
+
+    <!-- 根据客户ID查询合同 -->
+    <select id="selectByCustomerId" parameterType="Long" resultMap="ContractResultMap">
+        SELECT c.*, ct.type_name, cu.customer_name, cu.customer_short
+        FROM t_contract c
+        LEFT JOIN t_contract_type ct ON c.type_id = ct.id
+        LEFT JOIN t_customer cu ON c.customer_id = cu.id
+        WHERE c.customer_id = #{customerId}
+        AND c.status = '审核通过'
+        ORDER BY c.create_time DESC
+    </select>
+</mapper>
